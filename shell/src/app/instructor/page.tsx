@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import { useQuery, useMutation } from 'convex/react';
 
 // String-form refs — see chat/page.tsx for rationale.
@@ -20,6 +20,12 @@ const clearEventRef = 'ours/mutations/clearTownEvent:default' as any;
 const freezeRef = 'ours/mutations/devForceFreezeWorld:default' as any;
 const resumeRef = 'ours/mutations/devForceResumeWorld:default' as any;
 const cancelInteractionRef = 'ours/mutations/cancelInteraction:default' as any;
+const gameClockQueryRef = 'ours/queries/gameClock:default' as any;
+const setGameClockRef = 'ours/mutations/setGameClock:default' as any;
+const setTwinImaginationQuotaRef = 'ours/mutations/setTwinImaginationQuota:default' as any;
+const forceImaginationRef = 'ours/mutations/forceImagination:default' as any;
+const recentImaginationLogsRef = 'ours/queries/recentImaginationLogs:default' as any;
+const clearUtopiaObjectsRef = 'ours/mutations/clearUtopiaObjects:default' as any;
 // ai-town engine controls (testing.ts exports these as public mutations)
 const aiTownResumeRef = 'testing:resume' as any;
 const aiTownStopRef = 'testing:stop' as any;
@@ -68,6 +74,10 @@ export default function InstructorDashboard() {
       </header>
 
       <WorldSection />
+      <GameClockSection />
+      <ImaginationQuotaSection />
+      <ForceImaginationSection />
+      <ImaginationLogsSection />
       <TownEventSection />
       <TwinsSection />
       <DungeonsSection />
@@ -193,6 +203,363 @@ function WorldSection() {
           </div>
           {error && <p className="text-red-600">{error}</p>}
         </>
+      )}
+    </section>
+  );
+}
+
+// 1 real hour = 1 game day = 24 game hours → 1 game hour = 150_000 ms
+const MS_PER_GAME_HOUR = 3_600_000 / 24;
+
+function computeGameTime(epochRealTs: number, now: number) {
+  const totalGameHours = (now - epochRealTs) / MS_PER_GAME_HOUR;
+  const totalDays = Math.floor(totalGameHours / 24);
+  const gameHour = Math.floor(((totalGameHours % 24) + 24) % 24);
+  const gameDay = (totalDays % 365) + 1;
+  const gameYear = Math.floor(totalDays / 365) + 1;
+  return { gameYear, gameDay, gameHour };
+}
+
+function GameClockSection() {
+  const clock = useQuery(gameClockQueryRef, {}) as { epochRealTs: number } | null | undefined;
+  const setClockMutation = useMutation(setGameClockRef);
+  const [year, setYear] = useState(1);
+  const [day, setDay] = useState(1);
+  const [hour, setHour] = useState(8);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const currentTime = clock ? computeGameTime(clock.epochRealTs, now) : null;
+
+  const onSet = async () => {
+    if (year < 1 || day < 1 || day > 365 || hour < 0 || hour > 23) {
+      setError('年份≥1，日期1–365，小时0–23');
+      return;
+    }
+    setPending(true); setError(null);
+    try {
+      await setClockMutation({ year, day, hour });
+    } catch (e) { setError((e as Error).message); }
+    finally { setPending(false); }
+  };
+
+  const inputCls = 'w-20 rounded border px-2 py-1 text-sm dark:border-neutral-700 dark:bg-neutral-900';
+
+  return (
+    <section className="space-y-3 rounded border p-4 dark:border-neutral-700">
+      <h2 className="text-lg font-semibold">游戏时钟控制</h2>
+      <p className="text-sm text-neutral-600 dark:text-neutral-400">
+        1 真实小时 = 1 游戏天。365 天为一年，初始年号 LIYAN 1 年。
+      </p>
+
+      {clock === undefined && <p className="text-sm">加载中…</p>}
+      {clock === null && (
+        <p className="text-sm text-amber-600">时钟未初始化——cron 首次运行后自动创建（约 1 分钟）。</p>
+      )}
+      {currentTime && (
+        <div className="rounded bg-neutral-100 dark:bg-neutral-800 px-3 py-2 text-sm font-mono">
+          当前游戏时间：LIYAN {currentTime.gameYear} 年 · 第 {currentTime.gameDay} 天 ·{' '}
+          {String(currentTime.gameHour).padStart(2, '0')}:00
+          {currentTime.gameHour >= 5 && currentTime.gameHour < 18 ? '  ☀ 白天' : '  🌙 夜晚'}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-neutral-500">年份 (LIYAN)</span>
+          <input
+            type="number"
+            min={1}
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+            className={inputCls}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-neutral-500">第 X 天 (1–365)</span>
+          <input
+            type="number"
+            min={1}
+            max={365}
+            value={day}
+            onChange={(e) => setDay(Number(e.target.value))}
+            className={inputCls}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-neutral-500">时刻 (0–23)</span>
+          <input
+            type="number"
+            min={0}
+            max={23}
+            value={hour}
+            onChange={(e) => setHour(Number(e.target.value))}
+            className={inputCls}
+          />
+        </label>
+        <button
+          onClick={onSet}
+          disabled={pending}
+          className="rounded bg-violet-600 px-4 py-2 text-sm text-white disabled:opacity-50"
+        >
+          {pending ? '设置中…' : '设置时间'}
+        </button>
+      </div>
+      {error && <p className="text-red-600 text-sm">{error}</p>}
+    </section>
+  );
+}
+
+function ImaginationQuotaSection() {
+  const twins = useQuery(twinListRef, { limit: 100 }) as Twin[] | undefined;
+  const setQuota = useMutation(setTwinImaginationQuotaRef);
+  const [selectedId, setSelectedId] = useState('');
+  const [quota, setQuota_] = useState(10);
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const activeTwins = (twins ?? []).filter((t) => t.state === 'active');
+
+  const onSet = async () => {
+    if (!selectedId) { setError('请先选择一位居民'); return; }
+    if (quota < 0) { setError('数值不能为负'); return; }
+    setPending(true); setError(null); setResult(null);
+    try {
+      const res = await setQuota({ twinId: selectedId as any, quota }) as { pseudonym: string; quota: number };
+      setResult(`✓ 已将 ${res.pseudonym} 的 imaginationQuota 设为 ${res.quota}`);
+    } catch (e) { setError((e as Error).message); }
+    finally { setPending(false); }
+  };
+
+  return (
+    <section className="space-y-3 rounded border p-4 dark:border-neutral-700">
+      <h2 className="text-lg font-semibold">想象力份额（imaginationQuota）分配</h2>
+      <p className="text-sm text-neutral-600 dark:text-neutral-400">
+        手动给指定居民设置本周剩余份额。每周自动上限为 10，此处可超量或清零。
+      </p>
+      {twins === undefined && <p className="text-sm">加载中…</p>}
+      {activeTwins.length === 0 && twins !== undefined && (
+        <p className="text-sm text-neutral-500">没有 active 状态的居民。</p>
+      )}
+      {activeTwins.length > 0 && (
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-neutral-500">选择居民</span>
+            <select
+              value={selectedId}
+              onChange={(e) => setSelectedId(e.target.value)}
+              className="rounded border px-2 py-1.5 text-sm dark:border-neutral-700 dark:bg-neutral-900"
+            >
+              <option value="">-- 请选择 --</option>
+              {activeTwins.map((t) => (
+                <option key={t._id} value={t._id}>
+                  {t.pseudonym}
+                  {t.isSynthetic ? ' (AI)' : ' (学生)'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-neutral-500">份额数值</span>
+            <input
+              type="number"
+              min={0}
+              value={quota}
+              onChange={(e) => setQuota_(Number(e.target.value))}
+              className="w-24 rounded border px-2 py-1 text-sm dark:border-neutral-700 dark:bg-neutral-900"
+            />
+          </label>
+          <button
+            onClick={onSet}
+            disabled={pending || !selectedId}
+            className="rounded bg-teal-600 px-4 py-2 text-sm text-white disabled:opacity-50"
+          >
+            {pending ? '设置中…' : '设置份额'}
+          </button>
+        </div>
+      )}
+      {result && <p className="text-sm text-green-600">{result}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </section>
+  );
+}
+
+// ─── Types shared between sections ────────────────────────────────────────────
+type ImaginationLog = {
+  _id: string;
+  twinName: string;
+  source: 'auto' | 'forced';
+  steps: { q: string; a: string }[];
+  outcome: 'placed' | 'declined' | 'skipped';
+  result?: { style: string; item: string; x: number; y: number; width: number; height: number };
+  createdAt: number;
+};
+
+// ─── 强制想象 ──────────────────────────────────────────────────────────────────
+function ForceImaginationSection() {
+  const twins = useQuery(twinListRef, { limit: 100 }) as Twin[] | undefined;
+  const forceImagination = useMutation(forceImaginationRef);
+  const clearObjects = useMutation(clearUtopiaObjectsRef);
+  const [selectedId, setSelectedId] = useState('');
+  const [pending, setPending] = useState(false);
+  const [clearPending, setClearPending] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const onClearAll = async () => {
+    if (!window.confirm('确定清除理想国所有物品？此操作不可撤销。')) return;
+    setClearPending(true); setError(null); setResult(null);
+    try {
+      const res = await clearObjects({}) as { deleted: number };
+      setResult(`✓ 已清除 ${res.deleted} 件物品`);
+    } catch (e) { setError((e as Error).message); }
+    finally { setClearPending(false); }
+  };
+
+  const activeTwins = (twins ?? []).filter((t) => t.state === 'active');
+
+  const onForce = async () => {
+    if (!selectedId) { setError('请先选择一位居民'); return; }
+    setPending(true); setError(null); setResult(null);
+    try {
+      const res = await forceImagination({ twinId: selectedId as any }) as { pseudonym: string };
+      setResult(`✓ 已为 ${res.pseudonym} 触发强制想象，日志将在几秒内出现`);
+    } catch (e) { setError((e as Error).message); }
+    finally { setPending(false); }
+  };
+
+  return (
+    <section className="space-y-3 rounded border p-4 dark:border-neutral-700">
+      <h2 className="text-lg font-semibold">强制想象</h2>
+      <p className="text-sm text-neutral-600 dark:text-neutral-400">
+        绕过配额检查，立即触发指定居民的 5 步 LLM 想象链。思考路径会记录在下方日志区。
+      </p>
+      {twins === undefined && <p className="text-sm">加载中…</p>}
+      {activeTwins.length === 0 && twins !== undefined && (
+        <p className="text-sm text-neutral-500">没有 active 状态的居民。</p>
+      )}
+      {activeTwins.length > 0 && (
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-neutral-500">选择居民</span>
+            <select
+              value={selectedId}
+              onChange={(e) => setSelectedId(e.target.value)}
+              className="rounded border px-2 py-1.5 text-sm dark:border-neutral-700 dark:bg-neutral-900"
+            >
+              <option value="">-- 请选择 --</option>
+              {activeTwins.map((t) => (
+                <option key={t._id} value={t._id}>
+                  {t.pseudonym}{t.isSynthetic ? ' (AI)' : ' (学生)'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            onClick={onForce}
+            disabled={pending || !selectedId}
+            className="rounded bg-rose-600 px-4 py-2 text-sm text-white disabled:opacity-50"
+          >
+            {pending ? '调度中…' : '强制想象'}
+          </button>
+        </div>
+      )}
+      <div className="border-t pt-3 dark:border-neutral-700">
+        <button
+          onClick={onClearAll}
+          disabled={clearPending}
+          className="rounded bg-neutral-700 px-4 py-2 text-sm text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
+        >
+          {clearPending ? '清除中…' : '🗑 清除所有理想国物品'}
+        </button>
+      </div>
+      {result && <p className="text-sm text-green-600">{result}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </section>
+  );
+}
+
+// ─── 想象日志 ──────────────────────────────────────────────────────────────────
+function ImaginationLogsSection() {
+  const logs = useQuery(recentImaginationLogsRef, { limit: 30 }) as ImaginationLog[] | undefined;
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  return (
+    <section className="space-y-3 rounded border p-4 dark:border-neutral-700">
+      <h2 className="text-lg font-semibold">想象日志（最近 30 条）</h2>
+      <p className="text-sm text-neutral-600 dark:text-neutral-400">
+        自动想象和强制想象均会记录。点击展开查看每步 LLM 思考路径。
+      </p>
+      {logs === undefined && <p className="text-sm">加载中…</p>}
+      {logs && logs.length === 0 && <p className="text-sm text-neutral-500">暂无记录。</p>}
+      {logs && logs.length > 0 && (
+        <ul className="space-y-1">
+          {logs.map((log) => {
+            const isOpen = openId === log._id;
+            const ts = new Date(log.createdAt).toLocaleString();
+            const outcomeLabel =
+              log.outcome === 'placed' ? '✓ 放置'
+              : log.outcome === 'declined' ? '✗ 拒绝'
+              : '— 跳过';
+            const outcomeColor =
+              log.outcome === 'placed' ? 'text-green-600'
+              : log.outcome === 'declined' ? 'text-amber-500'
+              : 'text-neutral-400';
+            return (
+              <li key={log._id} className="rounded border dark:border-neutral-700 overflow-hidden">
+                <button
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                  onClick={() => setOpenId(isOpen ? null : log._id)}
+                >
+                  <span className={`font-mono text-xs px-1 rounded ${log.source === 'forced' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500'}`}>
+                    {log.source === 'forced' ? '强制' : '自动'}
+                  </span>
+                  <span className="font-medium">{log.twinName}</span>
+                  <span className={`text-xs ${outcomeColor}`}>{outcomeLabel}</span>
+                  {log.result && (
+                    <span className="text-xs text-neutral-400 ml-1">
+                      [{log.result.style}] {log.result.item} ({log.result.x},{log.result.y})
+                    </span>
+                  )}
+                  <span className="ml-auto text-xs text-neutral-400">{ts}</span>
+                  <span className="text-xs">{isOpen ? '▼' : '▶'}</span>
+                </button>
+                {isOpen && (
+                  <div className="border-t dark:border-neutral-700 px-3 py-2 space-y-2 bg-neutral-50 dark:bg-neutral-900">
+                    {log.steps.length === 0 && (
+                      <p className="text-xs text-neutral-400">（无对话步骤）</p>
+                    )}
+                    {log.steps.map((step, i) => (
+                      <div key={i} className="text-xs space-y-0.5">
+                        <div className="text-neutral-500">
+                          <span className="font-semibold text-neutral-600 dark:text-neutral-300">Q{i + 1}：</span>
+                          {step.q}
+                        </div>
+                        <div className="ml-4 text-neutral-800 dark:text-neutral-200 bg-white dark:bg-neutral-800 rounded px-2 py-1">
+                          {step.a}
+                        </div>
+                      </div>
+                    ))}
+                    {log.result && (
+                      <div className="mt-2 text-xs rounded bg-green-50 dark:bg-green-950/30 px-2 py-1 text-green-700 dark:text-green-300">
+                        最终放置：[{log.result.style}] {log.result.item}
+                        &nbsp;@&nbsp;({log.result.x}, {log.result.y})&nbsp;
+                        尺寸 {log.result.width}×{log.result.height}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );

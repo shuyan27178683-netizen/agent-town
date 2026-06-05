@@ -26,6 +26,9 @@ import { worldState } from './worldState';
 import { uploadResults } from './uploadResults';
 import { engineWatchdog } from './engineWatchdog';
 import { llmCacheStats } from './llmCacheStats';
+import { utopiaObjects } from './utopiaObjects';
+import { gameClock } from './gameClock';
+import { imaginationLogs } from './imaginationLogs';
 
 export const ourTables = {
   twins,
@@ -56,4 +59,7 @@ export const ourTables = {
   uploadResults,
   engineWatchdog,
   llmCacheStats,
+  utopiaObjects,
+  gameClock,
+  imaginationLogs,
 };

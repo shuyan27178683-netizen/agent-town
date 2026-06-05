@@ -18,6 +18,9 @@ export const twins = defineTable({
   ),
   createdAt: v.number(),
   dataPurgeAfter: v.optional(v.number()),
+  // Utopia co-creation resources (default: 100 / 10 when absent)
+  mentalEnergy: v.optional(v.number()),
+  imaginationQuota: v.optional(v.number()),
 })
   .index('pseudonym', ['pseudonym'])
   .index('state', ['state']);

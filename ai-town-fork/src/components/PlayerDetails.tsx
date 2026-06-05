@@ -17,6 +17,7 @@ import { ServerGame } from '../hooks/serverGame';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const playerConversationsRef = 'ours/queries/playerConversations:default' as any;
 const playerReflectionsRef = 'ours/queries/playerReflections:default' as any;
+const twinStatsByNameRef = 'ours/queries/twinStatsByName:default' as any;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 export default function PlayerDetails({
@@ -65,6 +66,11 @@ export default function PlayerDetails({
     | undefined;
 
   const playerDescription = playerId && game.playerDescriptions.get(playerId);
+
+  const twinStats = useQuery(
+    twinStatsByNameRef,
+    playerDescription ? { pseudonym: playerDescription.name } : 'skip',
+  ) as { mentalEnergy: number; imaginationQuota: number } | null | undefined;
 
   const startConversation = useSendInput(engineId, 'startConversation');
   const acceptInvite = useSendInput(engineId, 'acceptInvite');
@@ -166,6 +172,41 @@ export default function PlayerDetails({
           </h2>
         </a>
       </div>
+      {twinStats && (
+        <div className="mt-3 px-1 space-y-2">
+          {/* 精神力条 */}
+          <div>
+            <div className="flex justify-between text-xs mb-1 text-brown-200">
+              <span>精神力</span>
+              <span>{twinStats.mentalEnergy} / 100</span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-brown-900 overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${Math.max(0, Math.min(100, twinStats.mentalEnergy))}%`,
+                  backgroundColor:
+                    twinStats.mentalEnergy > 60 ? '#4ade80' :
+                    twinStats.mentalEnergy > 30 ? '#facc15' : '#f87171',
+                }}
+              />
+            </div>
+          </div>
+          {/* 想象力份额条 */}
+          <div>
+            <div className="flex justify-between text-xs mb-1 text-brown-200">
+              <span>想象力份额</span>
+              <span>{twinStats.imaginationQuota} / 10</span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-brown-900 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-violet-400 transition-all duration-500"
+                style={{ width: `${Math.max(0, Math.min(100, twinStats.imaginationQuota * 10))}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
       {canInvite && (
         <a
           className={

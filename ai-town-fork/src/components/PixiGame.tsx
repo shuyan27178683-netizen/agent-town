@@ -14,6 +14,7 @@ import { DebugPath } from './DebugPath.tsx';
 import { PositionIndicator } from './PositionIndicator.tsx';
 import { SHOW_DEBUG_UI } from './Game.tsx';
 import { ServerGame } from '../hooks/serverGame.ts';
+import { UtopiaPortalSprite } from './UtopiaPortalSprite.tsx';
 
 export const PixiGame = (props: {
   worldId: Id<'worlds'>;
@@ -26,6 +27,7 @@ export const PixiGame = (props: {
   // Lifted from Game.tsx so the sibling ResidentList can call
   // viewportRef.current.animate(...) to pan the camera on click.
   viewportRef: MutableRefObject<Viewport | undefined>;
+  onOpenUtopia: () => void;
 }) => {
   // PIXI setup.
   const pixiApp = useApp();
@@ -128,6 +130,12 @@ export const PixiGame = (props: {
           historicalTime={props.historicalTime}
         />
       ))}
+      <UtopiaPortalSprite
+        mapWidthTiles={width}
+        mapHeightTiles={height}
+        tileDim={tileDim}
+        onOpen={props.onOpenUtopia}
+      />
     </PixiViewport>
   );
 };

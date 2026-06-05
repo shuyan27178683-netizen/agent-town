@@ -159,10 +159,15 @@
 ./src/components/DebugPath.tsx
 ./src/components/DebugTimeManager.tsx
 ./src/components/FreezeButton.tsx  # EXEMPT: zh-CN translation (no logic changes)
-./src/components/Game.tsx  # EXEMPT: lifted viewportRef + 居民侧栏挂载
+./src/components/Game.tsx  # EXEMPT: lifted viewportRef + 居民侧栏挂载 + utopia clock/overlay
+./src/components/GameClock.tsx  # EXEMPT: utopia game-clock HUD (LIYAN year display)
+./src/components/DayNightOverlay.tsx  # EXEMPT: utopia day/night blue opacity overlay
+./src/components/UtopiaPortal.tsx  # EXEMPT: utopia entry building (legacy React overlay, superseded by UtopiaPortalSprite)
+./src/components/UtopiaGrid.tsx  # EXEMPT: utopia 100×100 co-creation grid view
 ./src/components/MessageInput.tsx  # EXEMPT: zh-CN translation (no logic changes)
 ./src/components/Messages.tsx  # EXEMPT: zh-CN translation (no logic changes)
-./src/components/PixiGame.tsx  # EXEMPT: viewportRef 从 props 传入（给居民列表点击定位用）
+./src/components/PixiGame.tsx  # EXEMPT: viewportRef 从 props 传入 + onOpenUtopia prop for utopia portal
+./src/components/UtopiaPortalSprite.tsx  # EXEMPT: utopia portal Pixi Sprite placed at map center
 ./src/components/PixiStaticMap.tsx
 ./src/components/PixiViewport.tsx   # EXEMPT: zoom bounds tuned for small-tile maps
 ./src/components/Player.tsx

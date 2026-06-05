@@ -7,6 +7,9 @@ import { ConvexProvider, useConvex, useQuery } from 'convex/react';
 import type { Viewport } from 'pixi-viewport';
 import PlayerDetails from './PlayerDetails.tsx';
 import ResidentList from './ResidentList.tsx';
+import { GameClock } from './GameClock.tsx';
+import { DayNightOverlay } from './DayNightOverlay.tsx';
+import { UtopiaGrid } from './UtopiaGrid.tsx';
 import { api } from '../../convex/_generated/api';
 import { useWorldHeartbeat } from '../hooks/useWorldHeartbeat.ts';
 import { useHistoricalTime } from '../hooks/useHistoricalTime.ts';
@@ -46,6 +49,7 @@ export default function Game() {
   // layout stays intact behind, so exiting just flips the state back.
   // Esc exits.
   const [isMapFullscreen, setIsMapFullscreen] = useState(false);
+  const [showUtopiaGrid, setShowUtopiaGrid] = useState(false);
   useEffect(() => {
     if (!isMapFullscreen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -91,19 +95,31 @@ https://github.com/michalochman/react-pixi-fiber/issues/145#issuecomment-5315492
                     historicalTime={historicalTime}
                     setSelectedElement={setSelectedElement}
                     viewportRef={viewportRef}
+                    onOpenUtopia={() => setShowUtopiaGrid(true)}
                   />
                 </ConvexProvider>
               </Stage>
             </div>
           </div>
-          {/* Map-fullscreen toggle. Absolute-positioned over the game. */}
-          <button
-            onClick={() => setIsMapFullscreen(!isMapFullscreen)}
-            className="absolute top-2 right-2 z-10 rounded bg-brown-800/80 px-2 py-1 text-xs text-brown-100 hover:bg-brown-700 pointer-events-auto"
-            title={isMapFullscreen ? '退出地图全屏 (Esc)' : '地图全屏'}
-          >
-            {isMapFullscreen ? '⛶ 退出' : '⛶ 全屏'}
-          </button>
+          {/* Day/night blue overlay — z-20, pointer-events-none */}
+          <DayNightOverlay />
+          {/* Utopia grid replaces game canvas contents when open */}
+          {showUtopiaGrid && (
+            <div className="absolute inset-0 z-40">
+              <UtopiaGrid onBack={() => setShowUtopiaGrid(false)} />
+            </div>
+          )}
+          {/* Top-right HUD: game clock + fullscreen toggle — z-30 (above overlay) */}
+          <div className="absolute top-2 right-2 z-30 flex flex-col items-end gap-1 pointer-events-auto">
+            <GameClock />
+            <button
+              onClick={() => setIsMapFullscreen(!isMapFullscreen)}
+              className="rounded bg-brown-800/80 px-2 py-1 text-xs text-brown-100 hover:bg-brown-700"
+              title={isMapFullscreen ? '退出地图全屏 (Esc)' : '地图全屏'}
+            >
+              {isMapFullscreen ? '⛶ 退出' : '⛶ 全屏'}
+            </button>
+          </div>
         </div>
         {/* Right column — hidden in map-fullscreen */}
         {!isMapFullscreen && (
